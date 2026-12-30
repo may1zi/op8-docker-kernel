@@ -109,6 +109,7 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
+            KCFLAGS="-Wno-error=incompatible-function-pointer-types -Wno-error=strict-prototypes" \
             Image 2>&1 | tee ../../../build.log
           ls -lh out/arch/arm64/boot/Image out/.config
 
