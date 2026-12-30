@@ -75,6 +75,9 @@ jobs:
           python3 ../../../apply_bakasu_hooks.py
           cp ../../../oplus_link_stubs.c drivers/misc/oplus_link_stubs.c
           grep -q "oplus_link_stubs.o" drivers/misc/Makefile || echo "obj-y += oplus_link_stubs.o" >> drivers/misc/Makefile
+          sed -i '/EXPORT_SYMBOL(gsi_write_channel_scratch);/d' drivers/platform/msm/gsi/gsi.c
+          ! grep -q 'EXPORT_SYMBOL(gsi_write_channel_scratch)' drivers/platform/msm/gsi/gsi.c
+          echo "=== Confirmed EXPORT_SYMBOL(gsi_write_channel_scratch) removed ==="
 
       - name: Optional - Inspect susfs4ksu kernel-4.19 patch (dry-run only)
         if: ${{ inputs.enable_susfs }}
