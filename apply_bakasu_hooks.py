@@ -68,8 +68,8 @@ patch_once(
             "\tif (!error) {\n\t\terror = cp_new_stat(&stat, statbuf);\n#ifdef CONFIG_KSU_MANUAL_HOOK\n\t\tksu_handle_newfstat_ret(&fd, &statbuf);\n#endif\n\t}\n\n\treturn error;",
         ),
         (
-            "\tif (!error)\n\t\terror = cp_new_stat64(&stat, statbuf);\n\n\treturn error;",
-            "\tif (!error) {\n\t\terror = cp_new_stat64(&stat, statbuf);\n#ifdef CONFIG_KSU_MANUAL_HOOK\n\t\tksu_handle_fstat64_ret(&fd, &statbuf);\n#endif\n\t}\n\n\treturn error;",
+            "SYSCALL_DEFINE2(fstat64, unsigned long, fd, struct stat64 __user *, statbuf)\n{\n\tstruct kstat stat;\n\tint error = vfs_fstat(fd, &stat);\n\n\tif (!error)\n\t\terror = cp_new_stat64(&stat, statbuf);\n\n\treturn error;",
+            "SYSCALL_DEFINE2(fstat64, unsigned long, fd, struct stat64 __user *, statbuf)\n{\n\tstruct kstat stat;\n\tint error = vfs_fstat(fd, &stat);\n\n\tif (!error) {\n\t\terror = cp_new_stat64(&stat, statbuf);\n#ifdef CONFIG_KSU_MANUAL_HOOK\n\t\tksu_handle_fstat64_ret(&fd, &statbuf);\n#endif\n\t}\n\n\treturn error;",
         ),
     ],
     (
