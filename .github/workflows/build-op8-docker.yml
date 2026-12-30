@@ -1,0 +1,129 @@
+name: Build OnePlus 8 SM8250 (ColorOS 13.1) Docker + BakaSU Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      bakasu_ref:
+        description: "BakaSU git ref (e.g. main, v1.0.0, or 7b65bde0 for manager 35257/6)"
+        required: false
+        default: "7b65bde0"
+      enable_susfs:
+        description: "Attempt applying simonpunk/susfs4ksu kernel-4.19 patch"
+        type: boolean
+        required: false
+        default: false
+      enable_docker:
+        description: "Merge docker.fragment (PID_NS, IPC_NS, CGROUP_DEVICE, SYSVIPC, etc.)"
+        type: boolean
+        required: false
+        default: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout workflow repo
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            git libelf-dev libssl-dev python3 python3-pip rsync unzip xz-utils zip cpio
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: op8-sm8250-13.1-docker
+          max-size: 2G
+
+      - name: Download Android Clang r416183b (matches stock 4.19.157)
+        run: |
+          mkdir -p "$HOME/toolchains/clang"
+          curl -fL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/master-kernel-build-2021/clang-r416183b.tar.gz" \
+            | tar -xz -C "$HOME/toolchains/clang"
+          "$HOME/toolchains/clang/bin/clang" --version
+
+      - name: Shallow clone OnePlus 8 ColorOS 13.1 kernel (4.19.157)
+        run: |
+          git clone --depth=1 -b oneplus/sm8250_t_13.1_op8 \
+            https://github.com/OnePlusOSS/android_kernel_oneplus_sm8250.git kernel
+
+      - name: Integrate BakaSU
+        working-directory: kernel
+        run: |
+          curl -LSs https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh | bash -s "${{ inputs.bakasu_ref }}" || \
+          curl -LSs https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh | bash -s main
+
+      - name: Optional - Inspect susfs4ksu kernel-4.19 patch (dry-run only)
+        if: ${{ inputs.enable_susfs }}
+        working-directory: kernel
+        run: |
+          git clone --depth=1 -b kernel-4.19 https://gitlab.com/simonpunk/susfs4ksu.git /tmp/susfs4ksu
+          echo "=== SUSFS dry-run against clean Oplus 4.19.157 tree ==="
+          patch -p1 --forward --dry-run < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19.patch > ../susfs-dryrun.log 2>&1 || true
+          cat ../susfs-dryrun.log | tail -n 60
+          echo "NOTE: Non-GKI 4.19 SUSFS patch needs manual conflict resolution before copying fs/ headers."
+
+      - name: Prepare defconfig + Docker fragment
+        working-directory: kernel
+        run: |
+          export PATH="$HOME/toolchains/clang/bin:$PATH"
+          make O=out ARCH=arm64 CC="ccache clang" CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
+            vendor/kona-perf_defconfig
+          if [ "${{ inputs.enable_docker }}" = "true" ]; then
+            ./scripts/kconfig/merge_config.sh -m -O out out/.config ../docker.fragment
+            make O=out ARCH=arm64 CC="ccache clang" CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
+              olddefconfig
+          fi
+          echo "=== Verifying key Docker flags in out/.config ==="
+          grep -E "^(CONFIG_PID_NS|CONFIG_IPC_NS|CONFIG_USER_NS|CONFIG_SYSVIPC|CONFIG_POSIX_MQUEUE|CONFIG_CGROUP_DEVICE|CONFIG_CGROUP_PIDS|CONFIG_CFS_BANDWIDTH|CONFIG_DEVTMPFS|CONFIG_BRIDGE_NETFILTER|CONFIG_NETFILTER_XT_MATCH_ADDRTYPE|CONFIG_OVERLAY_FS|CONFIG_VETH|CONFIG_MACVLAN|CONFIG_VXLAN|CONFIG_BINFMT_MISC|CONFIG_KSU|CONFIG_KPROBES|CONFIG_LOCALVERSION)=" out/.config || true
+
+      - name: Compile Image (stock 13.1 boot_a dtb is reused on repack)
+        working-directory: kernel
+        run: |
+          export PATH="$HOME/toolchains/clang/bin:$PATH"
+          export USE_CCACHE=1
+          make -j"$(nproc)" O=out ARCH=arm64 \
+            CC="ccache clang" \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
+            Image 2>&1 | tee ../build.log
+          ls -lh out/arch/arm64/boot/Image out/.config
+
+      - name: Package artifacts (Image + config + logs)
+        run: |
+          mkdir -p dist
+          cp kernel/out/arch/arm64/boot/Image dist/
+          cp kernel/out/.config dist/kernel.config
+          cp build.log dist/ || true
+          [ -f susfs-dryrun.log ] && cp susfs-dryrun.log dist/ || true
+          cd dist && zip -r ../op8-docker-kernel-13.1.zip .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: op8-docker-kernel-13.1
+          path: op8-docker-kernel-13.1.zip
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: op8-build-log-failed
+          path: |
+            build.log
+            susfs-dryrun.log
+          retention-days: 7
