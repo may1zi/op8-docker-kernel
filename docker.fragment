@@ -51,3 +51,6 @@ CONFIG_HAVE_KPROBES=y
 CONFIG_KPROBE_EVENTS=y
 # Keep stock LOCALVERSION so uname -r matches ColorOS 13.1 (4.19.157-perf+) even without SUSFS
 CONFIG_LOCALVERSION="-perf"
+
+# Disable MODVERSIONS (no external .ko modules loaded on OP8; prevents genksyms/__crc_* ABS32 errors with ld.lld)
+# CONFIG_MODVERSIONS is not set
