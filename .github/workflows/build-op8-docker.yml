@@ -53,35 +53,44 @@ jobs:
             | tar -xz -C "$HOME/toolchains/clang"
           "$HOME/toolchains/clang/bin/clang" --version
 
-      - name: Shallow clone OnePlus 8 ColorOS 13.1 kernel (4.19.157)
+      - name: Shallow clone OnePlus 8 ColorOS 13.1 kernel + vendor/oplus tree (4.19.157)
         run: |
+          mkdir -p src/kernel
           git clone --depth=1 -b oneplus/sm8250_t_13.1_op8 \
-            https://github.com/OnePlusOSS/android_kernel_oneplus_sm8250.git kernel
+            https://github.com/OnePlusOSS/android_kernel_oneplus_sm8250.git src/kernel/msm-4.19
+          git clone --depth=1 -b oneplus/sm8250_t_13.1_op8 \
+            https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8250.git src/oplus_ext
+          cp -rn src/oplus_ext/vendor src/vendor
+          [ -d src/oplus_ext/device ] && cp -rn src/oplus_ext/device src/device || true
+          [ -d src/oplus_ext/kernel/msm-4.19 ] && cp -rn src/oplus_ext/kernel/msm-4.19/. src/kernel/msm-4.19/ || true
+          rm -rf src/oplus_ext
+          echo "=== Verify sched_assist symlink ==="
+          ls -la src/kernel/msm-4.19/kernel/sched_assist/Kconfig
 
       - name: Integrate BakaSU
-        working-directory: kernel
+        working-directory: src/kernel/msm-4.19
         run: |
           curl -LSs https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh | bash -s "${{ inputs.bakasu_ref }}" || \
           curl -LSs https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh | bash -s main
 
       - name: Optional - Inspect susfs4ksu kernel-4.19 patch (dry-run only)
         if: ${{ inputs.enable_susfs }}
-        working-directory: kernel
+        working-directory: src/kernel/msm-4.19
         run: |
           git clone --depth=1 -b kernel-4.19 https://gitlab.com/simonpunk/susfs4ksu.git /tmp/susfs4ksu
           echo "=== SUSFS dry-run against clean Oplus 4.19.157 tree ==="
-          patch -p1 --forward --dry-run < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19.patch > ../susfs-dryrun.log 2>&1 || true
-          cat ../susfs-dryrun.log | tail -n 60
+          patch -p1 --forward --dry-run < /tmp/susfs4ksu/kernel_patches/50_add_susfs_in_kernel-4.19.patch > ../../../susfs-dryrun.log 2>&1 || true
+          cat ../../../susfs-dryrun.log | tail -n 60
           echo "NOTE: Non-GKI 4.19 SUSFS patch needs manual conflict resolution before copying fs/ headers."
 
       - name: Prepare defconfig + Docker fragment
-        working-directory: kernel
+        working-directory: src/kernel/msm-4.19
         run: |
           export PATH="$HOME/toolchains/clang/bin:$PATH"
           make O=out ARCH=arm64 CC="ccache clang" CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
             vendor/kona-perf_defconfig
           if [ "${{ inputs.enable_docker }}" = "true" ]; then
-            ./scripts/kconfig/merge_config.sh -m -O out out/.config ../docker.fragment
+            ./scripts/kconfig/merge_config.sh -m -O out out/.config ../../../docker.fragment
             make O=out ARCH=arm64 CC="ccache clang" CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
               olddefconfig
           fi
@@ -89,7 +98,7 @@ jobs:
           grep -E "^(CONFIG_PID_NS|CONFIG_IPC_NS|CONFIG_USER_NS|CONFIG_SYSVIPC|CONFIG_POSIX_MQUEUE|CONFIG_CGROUP_DEVICE|CONFIG_CGROUP_PIDS|CONFIG_CFS_BANDWIDTH|CONFIG_DEVTMPFS|CONFIG_BRIDGE_NETFILTER|CONFIG_NETFILTER_XT_MATCH_ADDRTYPE|CONFIG_OVERLAY_FS|CONFIG_VETH|CONFIG_MACVLAN|CONFIG_VXLAN|CONFIG_BINFMT_MISC|CONFIG_KSU|CONFIG_KPROBES|CONFIG_LOCALVERSION)=" out/.config || true
 
       - name: Compile Image (stock 13.1 boot_a dtb is reused on repack)
-        working-directory: kernel
+        working-directory: src/kernel/msm-4.19
         run: |
           export PATH="$HOME/toolchains/clang/bin:$PATH"
           export USE_CCACHE=1
@@ -99,14 +108,14 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
-            Image 2>&1 | tee ../build.log
+            Image 2>&1 | tee ../../../build.log
           ls -lh out/arch/arm64/boot/Image out/.config
 
       - name: Package artifacts (Image + config + logs)
         run: |
           mkdir -p dist
-          cp kernel/out/arch/arm64/boot/Image dist/
-          cp kernel/out/.config dist/kernel.config
+          cp src/kernel/msm-4.19/out/arch/arm64/boot/Image dist/
+          cp src/kernel/msm-4.19/out/.config dist/kernel.config
           cp build.log dist/ || true
           [ -f susfs-dryrun.log ] && cp susfs-dryrun.log dist/ || true
           cd dist && zip -r ../op8-docker-kernel-13.1.zip .
