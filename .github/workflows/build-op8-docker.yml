@@ -75,9 +75,6 @@ jobs:
           python3 ../../../apply_bakasu_hooks.py
           cp ../../../oplus_link_stubs.c drivers/misc/oplus_link_stubs.c
           grep -q "oplus_link_stubs.o" drivers/misc/Makefile || echo "obj-y += oplus_link_stubs.o" >> drivers/misc/Makefile
-          sed -i '/EXPORT_SYMBOL(gsi_write_channel_scratch);/d' drivers/platform/msm/gsi/gsi.c
-          ! grep -q 'EXPORT_SYMBOL(gsi_write_channel_scratch)' drivers/platform/msm/gsi/gsi.c
-          echo "=== Confirmed EXPORT_SYMBOL(gsi_write_channel_scratch) removed ==="
 
       - name: Optional - Inspect susfs4ksu kernel-4.19 patch (dry-run only)
         if: ${{ inputs.enable_susfs }}
@@ -101,7 +98,8 @@ jobs:
               olddefconfig
           fi
           echo "=== Verifying key Docker flags in out/.config ==="
-          grep -E "^(CONFIG_PID_NS|CONFIG_IPC_NS|CONFIG_USER_NS|CONFIG_SYSVIPC|CONFIG_POSIX_MQUEUE|CONFIG_CGROUP_DEVICE|CONFIG_CGROUP_PIDS|CONFIG_CFS_BANDWIDTH|CONFIG_DEVTMPFS|CONFIG_BRIDGE_NETFILTER|CONFIG_NETFILTER_XT_MATCH_ADDRTYPE|CONFIG_OVERLAY_FS|CONFIG_VETH|CONFIG_MACVLAN|CONFIG_VXLAN|CONFIG_BINFMT_MISC|CONFIG_KSU|CONFIG_KPROBES|CONFIG_LOCALVERSION)=" out/.config || true
+          grep -E "^(CONFIG_PID_NS|CONFIG_IPC_NS|CONFIG_USER_NS|CONFIG_SYSVIPC|CONFIG_POSIX_MQUEUE|CONFIG_CGROUP_DEVICE|CONFIG_CGROUP_PIDS|CONFIG_CFS_BANDWIDTH|CONFIG_DEVTMPFS|CONFIG_BRIDGE_NETFILTER|CONFIG_NETFILTER_XT_MATCH_ADDRTYPE|CONFIG_OVERLAY_FS|CONFIG_VETH|CONFIG_MACVLAN|CONFIG_VXLAN|CONFIG_BINFMT_MISC|CONFIG_KSU|CONFIG_KPROBES|CONFIG_LOCALVERSION|CONFIG_MODVERSIONS)=|^# CONFIG_MODVERSIONS is not set$" out/.config || true
+          grep -q '^# CONFIG_MODVERSIONS is not set$' out/.config || ! grep -q '^CONFIG_MODVERSIONS=y$' out/.config
 
       - name: Compile Image (stock 13.1 boot_a dtb is reused on repack)
         working-directory: src/kernel/msm-4.19
