@@ -1,0 +1,76 @@
+/* Minimal no-op link stubs for optional Oplus vendor features omitted in OSS kona-perf_defconfig.
+ * Keeps warm ccache and safely disables ADFR (OP8 has non-LTPO display), UFS+ extensions, and routerboost.
+ */
+#include <linux/types.h>
+
+/* Pointer symbol checked for NULL before calling (net/ipv4/tcp_ipv4.c, udp.c) */
+void *oplus_router_boost_handler;
+
+/* Data symbol */
+int te_refcount;
+
+/* Generic zero-returning stubs for optional Oplus hooks */
+#define OPLUS_STUB(fn) int fn(void) { return 0; }
+
+OPLUS_STUB(create_signal_quality_proc)
+OPLUS_STUB(drm_mode_sort_for_adfr)
+OPLUS_STUB(dsi_display_auto_mode_update)
+OPLUS_STUB(dsi_display_qsync_restore)
+OPLUS_STUB(dsi_display_qsync_update_min_fps)
+OPLUS_STUB(dsi_panel_adfr_status_reset)
+OPLUS_STUB(dsi_panel_aod_need_vsync_source_switch)
+OPLUS_STUB(dsi_panel_parse_adfr)
+OPLUS_STUB(io_latency_hist_show)
+OPLUS_STUB(is_reclaim_should_cancel)
+OPLUS_STUB(oplus_adfr_adjust_tearcheck_for_dynamic_qsync)
+OPLUS_STUB(oplus_adfr_auto_on_cmd_filter_get)
+OPLUS_STUB(oplus_adfr_auto_on_cmd_filter_set)
+OPLUS_STUB(oplus_adfr_compatibility_mode)
+OPLUS_STUB(oplus_adfr_force_qsync_mode_off)
+OPLUS_STUB(oplus_adfr_get_debug)
+OPLUS_STUB(oplus_adfr_get_qsync_mode_minfps)
+OPLUS_STUB(oplus_adfr_get_vsync_mode)
+OPLUS_STUB(oplus_adfr_handle_auto_mode)
+OPLUS_STUB(oplus_adfr_handle_qsync_mode_minfps)
+OPLUS_STUB(oplus_adfr_has_auto_mode)
+OPLUS_STUB(oplus_adfr_init)
+OPLUS_STUB(oplus_adfr_is_support)
+OPLUS_STUB(oplus_adfr_qsync_mode_minfps_is_updated)
+OPLUS_STUB(oplus_adfr_resolution_vsync_switch)
+OPLUS_STUB(oplus_adfr_set_debug)
+OPLUS_STUB(oplus_adfr_thread_create)
+OPLUS_STUB(oplus_adfr_thread_destroy)
+OPLUS_STUB(oplus_adfr_vsync_switch_reset)
+OPLUS_STUB(oplus_dsi_display_vsync_switch)
+OPLUS_STUB(oplus_enable_te_refcount)
+OPLUS_STUB(oplus_get_te_fps)
+OPLUS_STUB(oplus_get_vsync_source)
+OPLUS_STUB(oplus_get_vsync_switch)
+OPLUS_STUB(oplus_set_vsync_switch)
+OPLUS_STUB(recordUniproErr)
+OPLUS_STUB(remove_signal_quality_proc)
+OPLUS_STUB(remove_ufsplus_ctrl_proc)
+OPLUS_STUB(sde_connector_send_fakeframe)
+OPLUS_STUB(sde_crtc_adfr_handle_frame_event)
+OPLUS_STUB(sde_encoder_adfr_kickoff)
+OPLUS_STUB(sde_encoder_adfr_prepare_commit)
+OPLUS_STUB(sde_kms_adfr_vsync_source_switch)
+OPLUS_STUB(sde_kms_adfr_vsync_switch)
+OPLUS_STUB(ufsf_change_read10_debug_lun)
+OPLUS_STUB(ufsf_check_query)
+OPLUS_STUB(ufsf_device_check)
+OPLUS_STUB(ufsf_hpb_noti_rb)
+OPLUS_STUB(ufsf_hpb_suspend)
+OPLUS_STUB(ufsf_init)
+OPLUS_STUB(ufsf_on_idle)
+OPLUS_STUB(ufsf_prep_fn)
+OPLUS_STUB(ufsf_query_ioctl)
+OPLUS_STUB(ufsf_remove)
+OPLUS_STUB(ufsf_reset)
+OPLUS_STUB(ufsf_reset_host)
+OPLUS_STUB(ufsf_reset_lu)
+OPLUS_STUB(ufsf_resume)
+OPLUS_STUB(ufsf_set_init_state)
+OPLUS_STUB(ufsf_slave_configure)
+OPLUS_STUB(ufsf_tw_enable)
+OPLUS_STUB(update_user_tasklist)
