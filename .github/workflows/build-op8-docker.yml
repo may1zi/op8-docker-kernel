@@ -73,6 +73,8 @@ jobs:
           curl -LSs https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh | bash -s "${{ inputs.bakasu_ref }}" || \
           curl -LSs https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh | bash -s main
           python3 ../../../apply_bakasu_hooks.py
+          cp ../../../oplus_link_stubs.c drivers/misc/oplus_link_stubs.c
+          grep -q "oplus_link_stubs.o" drivers/misc/Makefile || echo "obj-y += oplus_link_stubs.o" >> drivers/misc/Makefile
 
       - name: Optional - Inspect susfs4ksu kernel-4.19 patch (dry-run only)
         if: ${{ inputs.enable_susfs }}
